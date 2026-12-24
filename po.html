@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Pomodoro Log</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #fafafa;
+      --surface: #ffffff;
+      --surface-muted: #f4f4f5;
+      --border: #e4e4e7;
+      --text: #27272a;
+      --text-sub: #71717a;
+      --accent: #475569;
+      --accent-hover: #334155;
+      --danger: #b91c1c;
+      --danger-bg: #fef2f2;
+      --radius: 14px;
+      --shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+      padding: 10px 12px;
+      min-height: 100dvh;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      height: calc(100dvh - 20px);
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      padding: 0 2px;
+      flex-shrink: 0;
+    }
+
+    header h1 {
+      font-size: 1.05rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      margin: 0;
+      color: var(--text);
+    }
+
+    .btn-ghost {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-sub);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .btn-ghost.danger:hover {
+      background: var(--danger-bg);
+      color: var(--danger);
+      border-color: #fecaca;
+    }
+
+    .grid {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+      min-height: 0;
+    }
+
+    @media (min-width: 768px) {
+      body {
+        padding: 24px;
+      }
+      .container {
+        height: auto;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 320px 1fr;
+        align-items: start;
+        gap: 16px;
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .form-card {
+      flex-shrink: 0;
+    }
+
+    .chart-card {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .form-group {
+      margin-bottom: 9px;
+    }
+
+    .form-row {
+      display: flex;
+      gap: 8px;
+      align-items: flex-end;
+      margin-bottom: 9px;
+    }
+
+    .form-row .form-group {
+      margin-bottom: 0;
+      flex: 1;
+    }
+
+    label {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-sub);
+      margin-bottom: 4px;
+    }
+
+    input[type="date"],
+    input[type="text"] {
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      font-size: 0.85rem;
+      color: var(--text);
+      background: var(--surface-muted);
+      outline: none;
+    }
+
+    input[type="date"]:focus,
+    input[type="text"]:focus {
+      border-color: var(--accent);
+      background: var(--surface);
+    }
+
+    .subject-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-bottom: 6px;
+      max-height: 58px;
+      overflow-y: auto;
+    }
+
+    .subject-chips:empty {
+      display: none;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.74rem;
+      cursor: pointer;
+    }
+
+    .chip.active {
+      border-color: var(--accent);
+      background: #f1f5f9;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .chip-delete {
+      border: none;
+      background: transparent;
+      color: var(--text-sub);
+      font-size: 0.85rem;
+      line-height: 1;
+      padding: 0 2px;
+      cursor: pointer;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .subject-input-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    input[type="color"] {
+      width: 34px;
+      height: 34px;
+      padding: 2px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--surface);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .btn-add-subject {
+      padding: 0 10px;
+      height: 34px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--surface-muted);
+      color: var(--text);
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .stepper {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .stepper button {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      color: var(--text);
+      font-size: 1.05rem;
+      cursor: pointer;
+    }
+
+    .stepper-value {
+      flex: 1;
+      text-align: center;
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1.1;
+    }
+
+    .stepper-sub {
+      display: block;
+      font-size: 0.65rem;
+      font-weight: 400;
+      color: var(--text-sub);
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 9px;
+      border: none;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .chart-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      flex-shrink: 0;
+    }
+
+    .chart-title {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .range-tabs {
+      display: inline-flex;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      padding: 2px;
+      border-radius: 9px;
+    }
+
+    .range-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-sub);
+      font-size: 0.7rem;
+      font-weight: 500;
+      padding: 4px 8px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+
+    .range-tab.active {
+      background: var(--surface);
+      color: var(--text);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    }
+
+    .chart-wrapper {
+      position: relative;
+      flex: 1;
+      min-height: 160px;
+      max-height: 220px;
+      width: 100%;
+    }
+
+    @media (min-width: 768px) {
+      .chart-wrapper {
+        height: 280px;
+        max-height: none;
+      }
+    }
+
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+      max-height: 54px;
+      overflow-y: auto;
+    }
+
+    .legend-row:empty {
+      display: none;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.72rem;
+      color: var(--text);
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px 8px;
+    }
+
+    .legend-item input[type="color"] {
+      width: 12px;
+      height: 12px;
+      border: none;
+      padding: 0;
+      border-radius: 50%;
+      background: none;
+      cursor: pointer;
+    }
+
+    .legend-delete {
+      border: none;
+      background: transparent;
+      color: var(--text-sub);
+      font-size: 0.85rem;
+      line-height: 1;
+      padding: 0 1px;
+      cursor: pointer;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #27272a;
+      color: #ffffff;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 100;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Pomodoro Log</h1>
+      <button class="btn-ghost danger" id="clearBtn" type="button">記録を全消去</button>
+    </header>
+
+    <div class="grid">
+      <section class="card form-card">
+        <form id="logForm">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="dateInput">日付</label>
+              <input type="date" id="dateInput" required />
+            </div>
+            <div class="form-group">
+              <label>ポモドーロ数</label>
+              <div class="stepper">
+                <button type="button" id="decBtn">−</button>
+                <div class="stepper-value">
+                  <span id="countText">1</span>
+                  <span class="stepper-sub" id="minutesText">約25分</span>
+                </div>
+                <button type="button" id="incBtn">＋</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>教科（追加・選択・削除）</label>
+            <div class="subject-chips" id="subjectChips"></div>
+            <div class="subject-input-row">
+              <input type="text" id="subjectInput" placeholder="教科名を入力" />
+              <input type="color" id="colorInput" title="教科の色" />
+              <button type="button" class="btn-add-subject" id="addSubjectBtn">追加</button>
+            </div>
+          </div>
+
+          <button type="submit" class="btn-primary">記録を追加</button>
+        </form>
+      </section>
+
+      <section class="card chart-card">
+        <div class="chart-header">
+          <div class="chart-title">日別ポモドーロ</div>
+          <div class="range-tabs" id="rangeTabs">
+            <button type="button" class="range-tab active" data-range="7">直近7日</button>
+            <button type="button" class="range-tab" data-range="30">直近30日</button>
+            <button type="button" class="range-tab" data-range="all">すべて</button>
+          </div>
+        </div>
+        <div class="chart-wrapper">
+          <canvas id="pomodoroChart"></canvas>
+        </div>
+        <div class="legend-row" id="legendRow"></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = 'pomodoro_clean_logs_v2';
+    const SUBJECT_KEY = 'pomodoro_clean_subjects_v2';
+
+    const CALM_PALETTE = [
+      '#5c7c99',
+      '#6b9080',
+      '#b5838d',
+      '#c29b6d',
+      '#7f7caf',
+      '#6c8c8f',
+      '#a47e6d',
+      '#7d8597'
+    ];
+
+    let logs = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    let subjects = JSON.parse(localStorage.getItem(SUBJECT_KEY) || '{}');
+    let currentCount = 1;
+    let currentRange = '7';
+    let chart = null;
+
+    const dateInput = document.getElementById('dateInput');
+    const subjectInput = document.getElementById('subjectInput');
+    const colorInput = document.getElementById('colorInput');
+    const subjectChips = document.getElementById('subjectChips');
+    const countText = document.getElementById('countText');
+    const minutesText = document.getElementById('minutesText');
+    const legendRow = document.getElementById('legendRow');
+    const toastEl = document.getElementById('toast');
+
+    function getTodayStr(offsetDays = 0) {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function formatShortDate(dateStr) {
+      const [, m, d] = dateStr.split('-');
+      return `${Number(m)}/${Number(d)}`;
+    }
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      setTimeout(() => toastEl.classList.remove('show'), 1800);
+    }
+
+    function saveAll() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(logs));
+      localStorage.setItem(SUBJECT_KEY, JSON.stringify(subjects));
+    }
+
+    function getNextColor() {
+      const idx = Object.keys(subjects).length % CALM_PALETTE.length;
+      return CALM_PALETTE[idx];
+    }
+
+    function ensureSubject(name, customColor) {
+      if (!subjects[name]) {
+        subjects[name] = customColor || getNextColor();
+      } else if (customColor) {
+        subjects[name] = customColor;
+      }
+      return subjects[name];
+    }
+
+    function deleteSubject(name) {
+      if (!confirm(`「${name}」を教科リストとグラフから削除しますか？`)) return;
+      delete subjects[name];
+      logs = logs.filter((l) => l.subject !== name);
+      if (subjectInput.value.trim() === name) {
+        subjectInput.value = '';
+      }
+      saveAll();
+      renderChips();
+      renderChart();
+      showToast(`「${name}」を削除しました`);
+    }
+
+    function updateStepper() {
+      countText.textContent = currentCount;
+      minutesText.textContent = `約${currentCount * 25}分`;
+    }
+
+    function renderChips() {
+      const list = Object.keys(subjects);
+      subjectChips.innerHTML = '';
+      list.forEach((name) => {
+        const chip = document.createElement('div');
+        chip.className = 'chip' + (subjectInput.value.trim() === name ? ' active' : '');
+
+        const dot = document.createElement('span');
+        dot.className = 'dot';
+        dot.style.backgroundColor = subjects[name];
+
+        const text = document.createElement('span');
+        text.textContent = name;
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'chip-delete';
+        delBtn.title = `${name}を削除`;
+        delBtn.textContent = '×';
+        delBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          deleteSubject(name);
+        });
+
+        chip.appendChild(dot);
+        chip.appendChild(text);
+        chip.appendChild(delBtn);
+
+        chip.addEventListener('click', () => {
+          subjectInput.value = name;
+          colorInput.value = subjects[name];
+          renderChips();
+        });
+
+        subjectChips.appendChild(chip);
+      });
+    }
+
+    function renderLegend(activeNames) {
+      legendRow.innerHTML = '';
+      activeNames.forEach((name) => {
+        const item = document.createElement('div');
+        item.className = 'legend-item';
+
+        const picker = document.createElement('input');
+        picker.type = 'color';
+        picker.value = ensureSubject(name);
+        picker.addEventListener('input', (e) => {
+          subjects[name] = e.target.value;
+          saveAll();
+          if (subjectInput.value.trim() === name) colorInput.value = e.target.value;
+          renderChips();
+          renderChart();
+        });
+
+        const text = document.createElement('span');
+        text.textContent = name;
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'legend-delete';
+        delBtn.title = `${name}を削除`;
+        delBtn.textContent = '×';
+        delBtn.addEventListener('click', () => deleteSubject(name));
+
+        item.appendChild(picker);
+        item.appendChild(text);
+        item.appendChild(delBtn);
+        legendRow.appendChild(item);
+      });
+    }
+
+    function getDateList() {
+      if (currentRange === 'all') {
+        const unique = Array.from(new Set(logs.map((l) => l.date))).sort();
+        return unique.length > 0 ? unique : [getTodayStr()];
+      }
+      const days = Number(currentRange);
+      const list = [];
+      for (let i = days - 1; i >= 0; i--) {
+        list.push(getTodayStr(-i));
+      }
+      return list;
+    }
+
+    function renderChart() {
+      const dates = getDateList();
+      const filtered = logs.filter((l) => dates.includes(l.date));
+      const activeNames = Array.from(new Set(filtered.map((l) => l.subject)));
+
+      const datasets = activeNames.map((name) => {
+        const data = dates.map((d) =>
+          filtered
+            .filter((l) => l.date === d && l.subject === name)
+            .reduce((sum, item) => sum + Number(item.count), 0)
+        );
+        return {
+          label: name,
+          data,
+          backgroundColor: ensureSubject(name),
+          borderRadius: 4,
+          borderSkipped: false,
+          maxBarThickness: 32
+        };
+      });
+
+      const ctx = document.getElementById('pomodoroChart').getContext('2d');
+      if (chart) chart.destroy();
+
+      chart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: dates.map(formatShortDate),
+          datasets
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#27272a',
+              padding: 8,
+              cornerRadius: 8,
+              callbacks: {
+                label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y} 回`
+              }
+            }
+          },
+          scales: {
+            x: {
+              stacked: true,
+              grid: { display: false },
+              ticks: { color: '#71717a', font: { size: 10 } }
+            },
+            y: {
+              stacked: true,
+              beginAtZero: true,
+              suggestedMax: 6,
+              ticks: {
+                stepSize: 1,
+                precision: 0,
+                color: '#71717a',
+                font: { size: 10 }
+              },
+              grid: { color: '#e4e4e7' }
+            }
+          }
+        }
+      });
+
+      renderLegend(activeNames);
+    }
+
+    document.getElementById('decBtn').addEventListener('click', () => {
+      if (currentCount > 1) {
+        currentCount--;
+        updateStepper();
+      }
+    });
+
+    document.getElementById('incBtn').addEventListener('click', () => {
+      currentCount++;
+      updateStepper();
+    });
+
+    document.getElementById('addSubjectBtn').addEventListener('click', () => {
+      const name = subjectInput.value.trim();
+      if (!name) {
+        showToast('教科名を入力してください');
+        return;
+      }
+      ensureSubject(name, colorInput.value);
+      saveAll();
+      renderChips();
+      renderChart();
+      showToast(`「${name}」を追加しました`);
+    });
+
+    subjectInput.addEventListener('input', () => {
+      const val = subjectInput.value.trim();
+      if (val && subjects[val]) {
+        colorInput.value = subjects[val];
+      }
+      renderChips();
+    });
+
+    colorInput.addEventListener('input', () => {
+      const val = subjectInput.value.trim();
+      if (val && subjects[val]) {
+        subjects[val] = colorInput.value;
+        saveAll();
+        renderChips();
+        renderChart();
+      }
+    });
+
+    document.getElementById('logForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const date = dateInput.value;
+      const name = subjectInput.value.trim();
+      if (!date || !name) {
+        showToast('日付と教科を入力してください');
+        return;
+      }
+
+      ensureSubject(name, colorInput.value);
+      const existing = logs.find((l) => l.date === date && l.subject === name);
+      if (existing) {
+        existing.count += currentCount;
+      } else {
+        logs.push({ date, subject: name, count: currentCount });
+      }
+      colorInput.value = getNextColor();
+      saveAll();
+      renderChips();
+      renderChart();
+      showToast(`${name} を ${currentCount} 回追加しました`);
+    });
+
+    document.querySelectorAll('.range-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.range-tab').forEach((t) => t.classList.remove('active'));
+        tab.classList.add('active');
+        currentRange = tab.dataset.range;
+        renderChart();
+      });
+    });
+
+    document.getElementById('clearBtn').addEventListener('click', () => {
+      if (logs.length === 0) return;
+      if (confirm('記録をすべて消去しますか？（教科リストは残ります）')) {
+        logs = [];
+        saveAll();
+        renderChart();
+        showToast('記録を消去しました');
+      }
+    });
+
+    dateInput.value = getTodayStr();
+    colorInput.value = getNextColor();
+    updateStepper();
+    renderChips();
+    renderChart();
+  </script>
+</body>
+</html>
